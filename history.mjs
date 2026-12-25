@@ -5,13 +5,13 @@ export const KEEP_DAYS = 150;
 /** One day's snapshot from a rates.json object: sell rates of Icelandic banks, buy rates of receivers, NBP mids. */
 export function snapshot(out, codes) {
   const banks = {};
-  for (const [id, b] of Object.entries({ ...(out.banks || {}), ...(out.no || {}) })) {
+  for (const [id, b] of Object.entries({ ...(out.banks || {}), ...(out.no || {}), ...(out.fi || {}) })) {
     const r = {};
     for (const [c, p] of Object.entries(b.rates || {})) if (Array.isArray(p) && p[1] > 0) r[c] = p[1];
     if (Object.keys(r).length) banks[id] = r;
   }
   const nbp = {};
-  for (const c of [...codes, "ISK", "NOK"]) if (out.nbp && out.nbp[c] > 0) nbp[c] = round(out.nbp[c], 6);
+  for (const c of [...codes, "ISK", "NOK", "EUR"]) if (out.nbp && out.nbp[c] > 0) nbp[c] = round(out.nbp[c], 6);
   const buy = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, p]) => Array.isArray(p) && p[0] > 0).map(([k, p]) => [k, p[0]]));
   return {
     banks, nbp,
@@ -55,7 +55,7 @@ export function problems(out, isBankIds) {
   if (!out.ua || !out.ua.privatbank || !out.ua.privatbank.eur) p.push("privatbank");
   if (!out.wise || Object.keys(out.wise).length < 5) p.push("wise");
   // every other source the app relies on: banks in Poland, Norway, Sweden, Denmark and abroad, tax rules
-  for (const sec of ["pl", "no", "se", "dk", "fx"]) {
+  for (const sec of ["pl", "no", "se", "dk", "fi", "fx"]) {
     for (const [id, b] of Object.entries(out[sec] || {})) if (!b || !b.rates || !b.rates.EUR) p.push(`${sec}:${id}`);
   }
   for (const k of ["tax", "taxno", "taxse", "taxdk"]) if (!out[k]) p.push(k);

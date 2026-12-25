@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { labels, findPair, findPairByValue, EUR_LABELS, USD_LABELS } from "./parser.mjs";
 import { parseTax, parseNoTax, parseSeTables, parseDkTax } from "./tax.mjs";
-import { API_FX, seb, sparebank1, sane, getBody } from "./extra.mjs";
+import { API_FX, seb, sparebank1, sane, getBody, parseNordeaFi, NORDEA_FI_DAT, DANSKE_FI_MARGIN } from "./extra.mjs";
 import { snapshot, addDay, shouldSave, wiseModel, problems, persistent } from "./history.mjs";
 
 // keep in sync with Dest.java
@@ -486,6 +486,24 @@ for (const b of API_FX) {
   try { out.se.seb = { rates: sane(await seb(browser), expHome("SEK"), 0.06) }; } catch (e) { console.log("seb fail", e.message); out.se.seb = { rates: {} }; }
   try { out.no.sb1 = { rates: sane(await sparebank1(), expHome("NOK"), 0.06) }; } catch (e) { console.log("sb1 fail", e.message); out.no.sb1 = { rates: {} }; }
   console.log("se seb", Object.keys(out.se.seb.rates).length, "codes", JSON.stringify(out.se.seb.rates.EUR), "| no sb1", Object.keys(out.no.sb1.rates).length, "codes", JSON.stringify(out.no.sb1.rates.EUR));
+}
+// Finland (EUR): Nordea's list rates file and Danske Bank's published margins over the market rate
+{
+  const expFi = Object.fromEntries(CODES.filter((c) => c !== "EUR" && (n[c] || c === "PLN")).map((c) => [c, (c === "PLN" ? 1 : n[c]) / n.EUR]));
+  out.fi = {};
+  try {
+    const r = sane(parseNordeaFi(await getBody(browser, NORDEA_FI_DAT)), expFi, 0.06);
+    if (Object.keys(r).length) r.EUR = [1, 1];
+    out.fi.nordea_fi = { rates: r, url: NORDEA_FI_DAT };
+  } catch (e) { console.log("nordea_fi fail", e.message); out.fi.nordea_fi = { rates: {} }; }
+  const d = {};
+  for (const [c, v] of Object.entries(expFi)) {
+    const m = (DANSKE_FI_MARGIN[c] || 2.35) / 100;
+    if (v > 0 && isFinite(v)) d[c] = [+(v * (1 - m)).toFixed(8), +(v * (1 + m)).toFixed(8)];
+  }
+  d.EUR = [1, 1];
+  out.fi.danske_fi = { rates: d, derived: "mid ± margin (1.85–2.35%)" };
+  console.log("fi nordea", Object.keys(out.fi.nordea_fi.rates).length, "codes", JSON.stringify(out.fi.nordea_fi.rates.PLN), "| danske_fi PLN", JSON.stringify(d.PLN));
 }
 // Nordic banks as receivers (money arriving in NOK/SEK/DKK): their own transfer tables, EUR/USD rows
 for (const [sec, id, ccy] of [["no", "dnb", "NOK"], ["no", "nordea", "NOK"], ["no", "sb1", "NOK"], ["se", "swedbank", "SEK"], ["se", "nordea_se", "SEK"], ["se", "seb", "SEK"], ["dk", "danske", "DKK"]]) {

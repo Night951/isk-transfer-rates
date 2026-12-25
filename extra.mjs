@@ -215,3 +215,34 @@ export function parseSb1(text) {
   }
   return r;
 }
+
+// ---- Finland (home currency EUR)
+
+export const NORDEA_FI_DAT = "https://www.nordea.fi/wemapp/api/fi/lists/currency/electronicExchangeFI.dat";
+
+/**
+ * Nordea Finland's machine-readable list rates (fixed-width lines "VK01001" + date + time + seq + CCY + "EUR" + three
+ * 13-digit values with 7 decimals: mid, then the two list rates, all as units of CCY per 1 EUR). Returns
+ * {CCY: [buy, sell]} in EUR per 1 unit; quotes older than 10 days (retired currencies) are skipped.
+ */
+export function parseNordeaFi(txt, now = new Date()) {
+  const out = {};
+  for (const line of String(txt).split(/\r?\n/)) {
+    const m = line.match(/^VK01001(\d{8})\d{6}\d{4}([A-Z]{3})EUR(\d{13})(\d{13})(\d{13})/);
+    if (!m || m[2] === "EUR") continue;
+    const d = new Date(`${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6, 8)}T12:00:00Z`);
+    if (!(now - d < 10 * 86400000)) continue;
+    const a = +m[4] / 1e7, b = +m[5] / 1e7;
+    if (!(a > 0 && b > 0)) continue;
+    // more foreign currency per euro = the customer buys it (bank sells); fewer = the bank buys it
+    out[m[2]] = [+(1 / Math.max(a, b)).toFixed(8), +(1 / Math.min(a, b)).toFixed(8)];
+  }
+  return out;
+}
+
+/** Danske Bank Finland: real-time market rate ± a published margin per currency group (valuuttamarginaalit.pdf). */
+export const DANSKE_FI_MARGIN = {
+  AUD: 1.85, CAD: 1.85, CHF: 1.85, DKK: 1.85, GBP: 1.85, JPY: 1.85, NOK: 1.85, NZD: 1.85, SEK: 1.85, USD: 1.85,
+  CZK: 2.10, HKD: 2.10, HUF: 2.10, PLN: 2.10, SGD: 2.10, ZAR: 2.10, RON: 2.10,
+  CNY: 2.35, ISK: 2.35, THB: 2.35,
+};

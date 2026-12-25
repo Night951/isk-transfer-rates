@@ -48,3 +48,13 @@ import { snapshot, addDay, shouldSave, wiseModel, problems, persistent } from ".
   assert.deepStrictEqual(sane({ EUR: [11.6, 11.7], USD: [5, 6] }, { EUR: 11.65, USD: 10.8 }), { EUR: [11.6, 11.7] });
   console.log("extra tests OK");
 }
+import { parseNordeaFi } from "./extra.mjs";
+{
+  const dat = "VK0100020261224190000Listakurssit 24.12.26 19:00\nVK01001199901010730000001EUREUR00000100000000000010000000000001000000000000000000000000000000000+K000000000K\n" +
+    "VK01001202612241900000001PLNEUR00000442390000000045398000000004308000000000000000000000000000000+K000000000K\n" +
+    "VK01001201101011123110001EEKEUR00001564660000000156466000000015646600000000000000000000000000000+K120110101E";
+  const r = parseNordeaFi(dat, new Date("2026-12-25T10:00:00Z"));
+  assert.deepStrictEqual(Object.keys(r), ["PLN"]);
+  assert.ok(Math.abs(r.PLN[0] - 1 / 4.5398) < 1e-7 && Math.abs(r.PLN[1] - 1 / 4.308) < 1e-7);
+  console.log("nordea fi tests OK");
+}
